@@ -1,0 +1,8 @@
+{
+  "name": "yappin-voting-bot",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node yappin.mjs" },
+  "engines": { "node": ">=18" }
+}
