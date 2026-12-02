@@ -1,22 +1,58 @@
-# Yappin — Standalone Yapper Voting Bot
+# Yappin — Standalone Yapper Art Voting Bot
 
-Yappin is a separate Node.js bot for Yapper. It does not require ModBot or share ModBot's data files. It uses Node.js 18+ and no npm dependencies.
+Yappin is a separate Node.js bot for Yapper. It does not share ModBot's commands or data files. Node.js 18+ and no npm dependencies required.
 
 ## Setup
 1. Install Node.js 18 or newer.
 2. Copy `.env.example` to `.env` and set `TOKEN` to your Yapper bot token.
 3. Run `node yappin.mjs` (or `npm start`).
 
+## Submission and voting workflow
+1. Managers configure channels using `!vote setup <submission-channel-id> <voting-channel-id>`.
+2. Yappin posts a **Submit Art** button in the submissions channel.
+3. Clicking it opens a popup form: a contest dropdown (open contests only), artist name, artwork title, and optional description. If Yapper rejects the dropdown, the form falls back to a contest-number text box.
+4. Either paste an **Image link** in the form (posts straight away), or upload the image / paste a link as the next message in the submissions channel (within 10 minutes).
+   Note: embed pictures only render for Yapin' uploads and Yapper's allowed image hosts (e.g. imgur).
+5. Yappin posts an art embed in the voting channel with a Vote button.
+6. Each user can vote once per contest. Votes are persisted; the entry embed's vote count updates.
+
 ## Commands
 - `!vote help`
-- `!vote create <title> | [description]` — server manager
-- `!vote add <poll-id> <nominee name> | <image URL>` — server manager
-- `!vote cast <poll-id> <nominee number>`
+- `!vote setup <submission-channel-id> <voting-channel-id>` — server manager (re-running replaces the old Submit Art panel)
+- `!vote create <title> | [description] | [length]` — server manager. Length is optional, e.g. `3d`, `12h`, `30m`; the contest then closes and announces the winner automatically. Example: `!vote create Spring Art | | 7d`
+- `!vote submit <poll-id> Artist | Title | [image link]` — text alternative to the Submit Art button
+- `!vote cancel` — cancel your own pending submission
+- `!vote add <poll-id> <nominee name> | <image URL>` — server manager, legacy/manual option
+- `!vote remove <poll-id> <artwork number>` — server manager; deletes the entry post and frees its voters to vote again
+- `!vote cast <poll-id> <nominee number>` — legacy/manual option
 - `!vote list [poll-id]`
-- `!vote results <poll-id>` — managers only while open
-- `!vote end <poll-id>` — server manager
-- `!vote delete <poll-id>` — server manager
+- `!vote results <poll-id>` — managers only while open; shows percentages and bars
+- `!vote end <poll-id>` — server manager; posts results and the winner (ties are announced)
+- `!vote delete <poll-id>` — server manager; also deletes the poll's posts
 
-Nominee images are currently supplied as HTTP(S) image URLs. Native attachment uploads have not been implemented because the attachment API format needs verification.
+## Behaviour notes
+- Each user can submit up to `MAX_ENTRIES_PER_USER` entries per contest (default 3, set in `.env`). A contest holds at most 25 entries.
+- Uploaded files must look like images (PNG, JPG, GIF, WebP...).
+- Closing a contest removes the Vote buttons from all entry posts.
+- A corrupt `yappin_data.json` is copied to `yappin_data.json.corrupt-<time>` rather than overwritten.
 
-Data is stored in `yappin_data.json` next to the bot file. Keep this file persistent when deploying.
+Keep `yappin_data.json` persistent when deploying. Entry posts and the Submit Art panel send their buttons in the same message, and vote counts update through Yapper's `update` interaction callback (falling back to editing the message).
+
+## Website / Render hosting
+Yappin serves a landing page with live status, so it runs as a Render **Web Service**.
+- Homepage: `/` (file: `public/index.html`)
+- Health check: `/health`
+- JSON status: `/api/status`
+
+### Deploy
+1. Push this folder to a GitHub repo.
+2. In Render choose **New > Blueprint** (uses `render.yaml`), or **New > Web Service** with Build `npm install` and Start `npm start`.
+3. Set `TOKEN` in Environment.
+
+### Keeping it alive on the free plan
+- Free web services sleep after about 15 minutes without incoming web traffic. Yappin pings its own `RENDER_EXTERNAL_URL/health` every 9 minutes (turn off with `KEEPALIVE=0`).
+- For extra reliability, add a free monitor (UptimeRobot or cron-job.org) that requests `https://YOUR-APP.onrender.com/health` every 5 minutes.
+- The free plan wipes local files on every restart or deploy. To keep contests and votes, create a free Upstash Redis database and set `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`. Yappin backs up after every change and restores on start. (On a paid plan you can use a persistent disk with `YAPPIN_DATA` instead.)
+
+## API host
+The bot talks to `https://bots.yapper.website/api/bot/v1` (per Yapper's docs). If that host is unreachable and `YAPPER_API_URL` isn't set, it automatically retries `https://www.yapper.website/api/bot/v1`. Set `YAPPER_API_URL` to force a specific host.
