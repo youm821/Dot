@@ -49,6 +49,14 @@ Yappin serves a landing page with live status, so it runs as a Render **Web Serv
 2. In Render choose **New > Blueprint** (uses `render.yaml`), or **New > Web Service** with Build `npm install` and Start `npm start`.
 3. Set `TOKEN` in Environment.
 
+### Admin panel
+Set `ADMIN_PASSWORD` (10+ characters) and open `/admin`. You can set channels, create contests, end or delete them, and remove entries. It stays off if the variable is unset. Login is rate-limited and sessions last 12 hours.
+
+### Uploading artwork files
+In the admin panel, open any open contest and click **Upload an artwork file**. Pick a PNG, JPG, GIF or WebP (up to 8 MB), enter the artist name and title, and Yappin posts it to the voting channel like any other entry. The bot hosts the image itself at `/uploads/<name>`, so it always renders in the embed. Files are checked by content, not just by name, and are deleted when the entry or contest is removed.
+- Uploads are stored next to the data file (override with `YAPPIN_UPLOADS`). Set `PUBLIC_URL` if the image links should use a different address than `RENDER_EXTERNAL_URL`.
+- On Render's free plan local files are wiped on restart. If Upstash is configured, uploads of 700 KB or less are also backed up there and restored on demand; larger files need a persistent disk (`YAPPIN_DATA` and `YAPPIN_UPLOADS` under `/var/data`).
+
 ### Keeping it alive on the free plan
 - Free web services sleep after about 15 minutes without incoming web traffic. Yappin pings its own `RENDER_EXTERNAL_URL/health` every 9 minutes (turn off with `KEEPALIVE=0`).
 - For extra reliability, add a free monitor (UptimeRobot or cron-job.org) that requests `https://YOUR-APP.onrender.com/health` every 5 minutes.

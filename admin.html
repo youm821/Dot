@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Yappin admin</title>
+<style>
+:root{--bg:#f3f2fa;--panel:#fff;--ink:#1d1b3a;--muted:#5d5b7e;--line:#dedcf0;--brand:#4338ca;--bi:#fff;--vote:#d97706;--ok:#15803d;--bad:#b91c1c;--code:#ece9fb}
+@media (prefers-color-scheme:dark){:root{--bg:#14132a;--panel:#1d1c3b;--ink:#ecebfa;--muted:#a9a7cc;--line:#33315c;--brand:#8b84ff;--bi:#14132a;--vote:#f59e0b;--ok:#4ade80;--bad:#f87171;--code:#2a2852}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+[hidden]{display:none!important}h1,h2,h3{margin:0;line-height:1.2}
+.wrap{max-width:960px;margin:0 auto;padding:0 18px 60px}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:18px 0;flex-wrap:wrap}header h1{font-size:24px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px}
+.card h2{font-size:19px;margin-bottom:12px}
+label{display:block;font-weight:600;font-size:14px;margin:10px 0 4px}
+input,textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);font:inherit}
+input:focus,textarea:focus,button:focus-visible{outline:3px solid var(--vote);outline-offset:1px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+button{font:inherit;font-weight:700;border:0;border-radius:9px;padding:9px 15px;cursor:pointer;background:var(--brand);color:var(--bi)}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}button.danger{background:var(--bad);color:#fff}
+button[disabled]{opacity:.6;cursor:default}
+.chips{display:flex;gap:8px;flex-wrap:wrap}.chip{font-size:13px;font-weight:600;border:1px solid var(--line);border-radius:99px;padding:3px 11px;background:var(--panel);color:var(--muted)}.chip.ok{color:var(--ok)}.chip.warn{color:var(--vote)}
+.top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start}
+.badge{font-size:12px;font-weight:700;padding:2px 9px;border-radius:99px;background:var(--code);margin-left:8px;vertical-align:middle}.badge.open{background:var(--ok);color:var(--bi)}
+.meta{color:var(--muted);font-size:14px;margin-top:3px}.btns{display:flex;gap:8px;flex-wrap:wrap}
+.entry{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.entry img{width:56px;height:56px;object-fit:cover;border-radius:8px;background:var(--code);flex:none}
+.entry .info{flex:1;min-width:0}.entry .info b{display:block;overflow-wrap:anywhere}
+.bar{height:6px;border-radius:9px;background:var(--code);margin-top:6px}.bar i{display:block;height:100%;border-radius:9px;background:var(--vote)}
+.n{font-weight:800;min-width:56px;text-align:right}
+#login{max-width:380px;margin:12vh auto 0}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:10px;font-weight:600;max-width:90vw}#toast.bad{background:var(--bad);color:#fff}
+.empty{color:var(--muted);padding:8px 0}
+details.up{border-top:1px solid var(--line);margin-top:12px;padding-top:10px}details.up summary{cursor:pointer;font-weight:700}
+details.up form{margin-top:6px}input[type=file]{padding:8px}
+</style></head><body><div class="wrap">
+
+<div id="login" class="card" hidden>
+<h1>🎨 Yappin admin</h1>
+<form id="lf"><label for="pw">Admin password</label><input id="pw" type="password" autocomplete="current-password" required>
+<p id="lerr" class="meta" role="alert" style="color:var(--bad)"></p><button type="submit" style="width:100%">Log in</button></form>
+</div>
+
+<div id="app" hidden>
+<header><h1>🎨 Yappin admin</h1><div class="btns"><button class="ghost" id="refresh">Refresh</button><button class="ghost" id="logout">Log out</button></div></header>
+<div class="chips card" id="chips"></div>
+
+<div class="card"><h2>Channels</h2>
+<form id="setupForm"><div class="grid"><div><label for="sub">Submission channel ID</label><input id="sub" required></div><div><label for="vot">Voting channel ID</label><input id="vot" required></div></div>
+<p class="meta">Saving posts a fresh Submit Art button in the submission channel and replaces the old one.</p><button type="submit">Save channels</button></form></div>
+
+<div class="card"><h2>New contest</h2>
+<form id="newForm"><label for="t">Title</label><input id="t" maxlength="200" required>
+<label for="d">Description (optional)</label><textarea id="d" rows="2" maxlength="1000"></textarea>
+<label for="len">Length (optional, like 30m, 12h, 3d, 2w)</label><input id="len" placeholder="7d"><p></p><button type="submit">Create contest</button></form></div>
+
+<h2 style="margin:22px 0 12px">Contests</h2><div id="polls"></div>
+</div>
+<div id="toast" role="status" hidden></div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+function h(t,a,...k){const e=document.createElement(t);for(const[x,v]of Object.entries(a||{})){if(x==='class')e.className=v;else if(x.startsWith('on'))e.addEventListener(x.slice(2),v);else e.setAttribute(x,v);}for(const c of k.flat())if(c!=null&&c!==false)e.append(c);return e;}
+let tt;function toast(m,bad){const e=$('toast');e.textContent=m;e.className=bad?'bad':'';e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,3500);}
+async function call(p,method='GET',body){const r=await fetch('/admin/api'+p,{method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,credentials:'same-origin'});const j=await r.json().catch(()=>({}));if(r.status===401&&p!=='/login'){show(false);throw new Error('auth');}if(!r.ok)throw new Error(j.error||r.statusText);return j;}
+function show(on){$('app').hidden=!on;$('login').hidden=on;if(!on)$('pw').focus();}
+async function act(fn,ok){try{await fn();if(ok)toast(ok);await load();}catch(e){if(e.message!=='auth')toast(e.message,true);}}
+const MAX_UP=8*1024*1024;
+function uploadForm(p){
+  const file=h('input',{type:'file',accept:'image/png,image/jpeg,image/gif,image/webp',required:'required'}),
+    artist=h('input',{maxlength:'100',required:'required'}),title=h('input',{maxlength:'150',required:'required'}),desc=h('textarea',{rows:'2',maxlength:'1000'}),
+    go=h('button',{type:'submit'},'Upload and post'),
+    form=h('form',{onsubmit:async ev=>{ev.preventDefault();const f=file.files[0];if(!f)return;if(f.size>MAX_UP)return toast('That file is over 8 MB.',true);
+      go.disabled=true;go.textContent='Uploading…';
+      try{const r=await fetch('/admin/api/polls/'+p.id+'/entries/upload',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/octet-stream','X-Artist':encodeURIComponent(artist.value.trim()),'X-Title':encodeURIComponent(title.value.trim()),'X-Description':encodeURIComponent(desc.value.trim())},body:f});
+        const j=await r.json().catch(()=>({}));if(r.status===401){show(false);return;}if(!r.ok)throw new Error(j.error||r.statusText);
+        toast('Artwork posted');form.reset();form.closest('details').open=false;await load();}
+      catch(e){toast(e.message,true);}finally{go.disabled=false;go.textContent='Upload and post';}}},
+      h('label',{},'Image file (PNG, JPG, GIF or WebP, up to 8 MB)',file),
+      h('div',{class:'grid'},h('div',{},h('label',{},'Artist name',artist)),h('div',{},h('label',{},'Artwork title',title))),
+      h('label',{},'Description (optional)',desc),h('p'),go);
+  return h('details',{class:'up'},h('summary',{},'⬆️ Upload an artwork file'),form);
+}
+function chip(t,c){return h('span',{class:'chip '+(c||'')},t);}
+const when=t=>new Date(t).toLocaleString();
+function render(s){
+  $('chips').replaceChildren(chip(s.bot?'Bot online as '+s.bot:'Bot starting…',s.bot?'ok':'warn'),chip(s.submissionChannelId?'Submission channel set':'Submission channel not set',s.submissionChannelId?'ok':'warn'),chip(s.votingChannelId?'Voting channel set':'Voting channel not set',s.votingChannelId?'ok':'warn'),chip(s.remoteBackup?'Remote backup on':'Remote backup off',s.remoteBackup?'ok':'warn'));
+  if(document.activeElement!==$('sub'))$('sub').value=s.submissionChannelId||'';
+  if(document.activeElement!==$('vot'))$('vot').value=s.votingChannelId||'';
+  const box=$('polls');if(!s.polls.length){box.replaceChildren(h('p',{class:'empty'},'No contests yet. Create one above.'));return;}
+  box.replaceChildren(...s.polls.map(p=>{
+    const live=p.entries.filter(e=>!e.removed).sort((a,b)=>b.votes-a.votes||a.index-b.index),max=Math.max(1,...live.map(e=>e.votes));
+    return h('div',{class:'card'},
+      h('div',{class:'top'},h('div',{},h('h3',{},'#'+p.id+' '+p.title,h('span',{class:'badge '+p.status},p.status)),
+        h('div',{class:'meta'},live.length+' entries · '+p.voteTotal+' votes'+(p.status==='open'&&p.endsAt?' · ends '+when(p.endsAt):''))),
+        h('div',{class:'btns'},p.status==='open'&&h('button',{onclick:()=>{if(confirm('End "'+p.title+'" now and announce the winner?'))act(()=>call('/polls/'+p.id+'/end','POST',{}),'Contest ended');}},'End contest'),
+          h('button',{class:'danger',onclick:()=>{if(confirm('Delete "'+p.title+'" and all its posts? This cannot be undone.'))act(()=>call('/polls/'+p.id+'/delete','POST',{}),'Contest deleted');}},'Delete'))),
+      p.status==='open'&&uploadForm(p),
+      live.length?live.map(e=>h('div',{class:'entry'},h('img',{src:e.image,alt:'',loading:'lazy',referrerpolicy:'no-referrer'}),
+        h('div',{class:'info'},h('b',{},e.title||'(untitled)'),h('span',{class:'meta'},'by '+e.artist+' · #'+(e.index+1)),h('div',{class:'bar'},h('i',{style:'width:'+Math.round(e.votes/max*100)+'%'}))),
+        h('div',{class:'n'},e.votes+' ✓'),
+        h('button',{class:'ghost',onclick:()=>{if(confirm('Remove "'+(e.title||e.artist)+'"? Its voters can vote again.'))act(()=>call('/polls/'+p.id+'/entries/'+e.index+'/remove','POST',{}),'Entry removed');}},'Remove'))):h('p',{class:'empty'},'No entries yet.'));
+  }));
+}
+async function load(){try{render(await call('/state'));show(true);}catch(e){if(e.message!=='auth')toast(e.message,true);}}
+$('lf').addEventListener('submit',async ev=>{ev.preventDefault();$('lerr').textContent='';try{await call('/login','POST',{password:$('pw').value});$('pw').value='';await load();}catch(e){$('lerr').textContent=e.message;}});
+$('logout').addEventListener('click',async()=>{await call('/logout','POST',{}).catch(()=>{});show(false);});
+$('refresh').addEventListener('click',()=>act(async()=>{},'Refreshed'));
+$('setupForm').addEventListener('submit',ev=>{ev.preventDefault();act(()=>call('/setup','POST',{submission:$('sub').value,voting:$('vot').value}),'Channels saved');});
+$('newForm').addEventListener('submit',ev=>{ev.preventDefault();act(async()=>{await call('/polls','POST',{title:$('t').value,description:$('d').value,length:$('len').value});$('newForm').reset();},'Contest created');});
+load();setInterval(()=>{if(!$('app').hidden&&!document.hidden&&!document.querySelector('details.up[open]'))load();},20000);
+</script></body></html>
