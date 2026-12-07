@@ -11,7 +11,8 @@ Yappin is a separate Node.js bot for Yapper. It does not share ModBot's commands
 1. Managers configure channels using `!vote setup <submission-channel-id> <voting-channel-id>`.
 2. Yappin posts a **Submit Art** button in the submissions channel.
 3. Clicking it opens a popup form: a contest dropdown (open contests only), artist name, artwork title, and optional description. If Yapper rejects the dropdown, the form falls back to a contest-number text box.
-4. Either paste an **Image link** in the form (posts straight away), or upload the image / paste a link as the next message in the submissions channel (within 10 minutes).
+4. Either paste an **Image link** in the form (posts straight away), or leave it blank: Yappin replies with a private **upload link** (a web page with a file picker, drag and drop and a preview). The link works once and expires after 10 minutes. You can still upload the image or paste a link as the next message in the submissions channel instead.
+   The upload link needs `PUBLIC_URL` (or Render's `RENDER_EXTERNAL_URL`) so Yappin knows its own address; without it, Yappin falls back to the channel upload.
    Note: embed pictures only render for Yapin' uploads and Yapper's allowed image hosts (e.g. imgur).
 5. Yappin posts an art embed in the voting channel with a Vote button.
 6. Each user can vote once per contest. Votes are persisted; the entry embed's vote count updates.
@@ -32,7 +33,7 @@ Yappin is a separate Node.js bot for Yapper. It does not share ModBot's commands
 
 ## Behaviour notes
 - Each user can submit up to `MAX_ENTRIES_PER_USER` entries per contest (default 3, set in `.env`). A contest holds at most 25 entries.
-- Uploaded files must look like images (PNG, JPG, GIF, WebP...).
+- Uploaded files must look like images (PNG, JPG, GIF, WebP...). Files attached in Yapper arrive as `attachment_path` values, which Yappin turns into `https://files.yapper.website/attachments/...` links.
 - Closing a contest removes the Vote buttons from all entry posts.
 - A corrupt `yappin_data.json` is copied to `yappin_data.json.corrupt-<time>` rather than overwritten.
 

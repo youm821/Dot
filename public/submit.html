@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Upload your artwork – Yappin</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎨</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f5f4f9;--panel:#fff;--ink:#181530;--muted:#58557a;--line:#dcd9ea;--brand:#4338ca;--bi:#fff;--vote:#f2a516;--ok:#15803d;--bad:#b91c1c;--code:#ebe8f8}
+@media (prefers-color-scheme:dark){:root{--bg:#121027;--panel:#1b1938;--ink:#ecebfa;--muted:#a9a7cc;--line:#322f5a;--brand:#9a94ff;--bi:#121027;--ok:#4ade80;--bad:#f87171;--code:#272450}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--bg);color:var(--ink);font:17px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{width:100%;max-width:520px}
+.logo{font:800 24px "Bricolage Grotesque",system-ui,sans-serif;letter-spacing:-.03em;margin:0 0 16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:26px}
+h1{font:800 30px/1.1 "Bricolage Grotesque",system-ui,sans-serif;letter-spacing:-.025em;margin:0 0 8px}
+.for{margin:0 0 20px;color:var(--muted)}.for b{color:var(--ink)}
+.drop{display:grid;place-items:center;text-align:center;gap:4px;min-height:190px;padding:18px;border:2px dashed var(--line);border-radius:14px;background:var(--bg);cursor:pointer;transition:border-color .15s}
+.drop:hover,.drop.over{border-color:var(--brand)}.drop:focus-within{outline:3px solid var(--vote);outline-offset:2px}
+.drop strong{font-size:18px}.drop span{color:var(--muted);font-size:14px}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+.drop img{max-width:100%;max-height:300px;border-radius:8px;display:block}
+.row{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
+button{font:700 16px system-ui,sans-serif;border:0;border-radius:11px;padding:12px 22px;cursor:pointer;background:var(--brand);color:var(--bi)}
+button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--line)}
+button:focus-visible{outline:3px solid var(--vote);outline-offset:2px}button[disabled]{opacity:.55;cursor:default}
+.msg{margin:16px 0 0;font-weight:600}.msg.bad{color:var(--bad)}.msg.ok{color:var(--ok)}
+.done{text-align:center;padding:10px 0}.done .big{font-size:46px;line-height:1}.done p{color:var(--muted);margin:6px 0 0}
+</style>
+</head>
+<body>
+<main>
+<div class="logo">🎨 Yappin</div>
+<div class="card">
+<div id="loading">Checking your link…</div>
+
+<div id="form" hidden>
+<h1>Upload your artwork</h1>
+<p class="for" id="for"></p>
+<label class="drop" id="drop"><input type="file" id="file" accept="image/png,image/jpeg,image/gif,image/webp">
+<div id="prompt"><strong>Choose an image</strong><br><span id="hint">or drop it here. PNG, JPG, GIF or WebP.</span></div>
+<img id="preview" alt="Preview of your artwork" hidden></label>
+<p class="msg" id="msg" role="alert" hidden></p>
+<div class="row"><button id="go" disabled>Post artwork</button><button class="ghost" id="clear" hidden>Choose a different image</button></div>
+</div>
+
+<div id="done" class="done" hidden><div class="big">🎉</div><h1 style="margin-top:10px">Posted!</h1><p id="doneText"></p><p>You can close this tab and head back to Yapper.</p></div>
+
+<div id="dead" hidden><h1>Link not available</h1><p class="for" id="deadText" style="margin:8px 0 0"></p></div>
+</div>
+</main>
+<script>
+(function(){
+  var $=function(i){return document.getElementById(i);},token=location.pathname.split('/').filter(Boolean).pop(),maxMb=8,chosen=null,url=null;
+  function show(id){['loading','form','done','dead'].forEach(function(x){$(x).hidden=x!==id;});}
+  function say(t,cls){var m=$('msg');m.textContent=t||'';m.className='msg '+(cls||'');m.hidden=!t;}
+  function pick(f){
+    if(!f)return;
+    if(!/^image\/(png|jpeg|gif|webp)$/.test(f.type)){say('That file is not a PNG, JPG, GIF or WebP image.','bad');return;}
+    if(f.size>maxMb*1048576){say('That file is over '+maxMb+' MB. Try a smaller or compressed copy.','bad');return;}
+    chosen=f;say('');if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(f);
+    $('preview').src=url;$('preview').hidden=false;$('prompt').hidden=true;$('go').disabled=false;$('clear').hidden=false;
+  }
+  fetch('/submit/api/'+token,{cache:'no-store'}).then(function(r){return r.json().then(function(j){return{ok:r.ok,j:j};});}).then(function(x){
+    if(!x.ok){$('deadText').textContent=x.j.error||'This link is not valid.';show('dead');return;}
+    maxMb=x.j.maxMb||8;var f=$('for');f.textContent='';
+    var b=document.createElement('b');b.textContent=x.j.title;f.append(b,' by '+x.j.artist+(x.j.contest?' in '+x.j.contest:''));
+    $('hint').textContent='or drop it here. PNG, JPG, GIF or WebP, up to '+maxMb+' MB.';show('form');
+  }).catch(function(){$('deadText').textContent='Could not reach Yappin. Check your connection and reload.';show('dead');});
+  $('file').addEventListener('change',function(){pick(this.files[0]);});
+  var d=$('drop');['dragenter','dragover'].forEach(function(e){d.addEventListener(e,function(ev){ev.preventDefault();d.classList.add('over');});});
+  ['dragleave','drop'].forEach(function(e){d.addEventListener(e,function(ev){ev.preventDefault();d.classList.remove('over');});});
+  d.addEventListener('drop',function(ev){pick(ev.dataTransfer.files[0]);});
+  $('clear').addEventListener('click',function(e){e.preventDefault();chosen=null;$('file').value='';$('preview').hidden=true;$('prompt').hidden=false;$('go').disabled=true;$('clear').hidden=true;say('');});
+  $('go').addEventListener('click',function(){
+    if(!chosen)return;var go=$('go');go.disabled=true;go.textContent='Posting…';say('');
+    fetch('/submit/api/'+token,{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:chosen}).then(function(r){return r.json().then(function(j){return{ok:r.ok,j:j};});}).then(function(x){
+      if(!x.ok)throw new Error(x.j.error||'Upload failed.');
+      $('doneText').textContent='“'+x.j.title+'” is now in the voting channel.';show('done');
+    }).catch(function(e){say(e.message,'bad');go.disabled=false;go.textContent='Post artwork';});
+  });
+})();
+</script>
+</body>
+</html>
